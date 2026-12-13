@@ -1,24 +1,40 @@
 import os
-import time
-import threading
-from flask import Flask
+import logging
+from flask import Flask, request
 import telebot
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
+# --- Настройка логирования ---
+logging.basicConfig(level=logging.INFO)
 
+# --- Инициализация ---
+BOT_TOKEN = os.environ["BOT_TOKEN"]
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
-# --- мини-сервер для Render ---
+# --- Webhook URL (замени на свой домен Render) ---
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://football-bot-1.onrender.com")
+WEBHOOK_PATH = f"/webhook/{BOT_TOKEN}"
+
+# --- Flask маршруты ---
 @app.route("/")
 def index():
     return "Bot is running ✅"
 
-def run_server():
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+@app.route("/health")
+def health():
+    return "OK", 200
 
-# --- команды бота ---
+@app.route(WEBHOOK_PATH, methods=["POST"])
+def webhook():
+    if request.headers.get("content-type") == "application/json":
+        json_string = request.get_data().decode("utf-8")
+        update = telebot.types.Update.de_json(json_string)
+        bot.process_new_updates([update])
+        return "", 200
+    else:
+        return "Invalid content type", 400
+
+# --- Команды бота ---
 def get_signals():
     return [
         ("Арсенал - Челси", 78, "1:1", "ТМ 2.5", "1.85"),
@@ -41,18 +57,19 @@ def signals(m):
 
 @bot.message_handler(func=lambda message: True)
 def echo_all(message):
-    bot.reply_to(message, f"Я тебя слышу! Напиши /start или /signals")
+    bot.reply_to(message, "Я тебя слышу! Напиши /start или /signals")
 
-# --- запуск ---
-if __name__ == "__main__":
-    print("Stopping old webhook...")
+# --- Настройка webhook при запуске ---
+def setup_webhook():
     bot.remove_webhook()
+    webhook_url = WEBHOOK_URL + WEBHOOK_PATH
+    bot.set_webhook(url=webhook_url)
+    logging.info(f"✅ Webhook установлен: {webhook_url}")
+
+# --- Точка входа ---
+if __name__ == "__main__":
+    setup_webhook()
     
-    print("Waiting 5 seconds for Telegram to release session...")
-    time.sleep(5)  # Ждём, пока Telegram освободит предыдущую сессию
-    
-    print("Starting Flask server in background...")
-    threading.Thread(target=run_server, daemon=True).start()
-    
-    print("Bot starting with polling...")
-    bot.infinity_polling(timeout=60, long_polling_timeout=60)
+    # Для production используй gunicorn
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
