@@ -1,4 +1,5 @@
 import os
+import time
 import threading
 from flask import Flask
 import telebot
@@ -8,7 +9,7 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
-# --- мини-сервер, чтобы Render видел, что сервис "жив" на порту ---
+# --- мини-сервер для Render ---
 @app.route("/")
 def index():
     return "Bot is running ✅"
@@ -44,11 +45,14 @@ def echo_all(message):
 
 # --- запуск ---
 if __name__ == "__main__":
-    bot.remove_webhook()  # убираем webhook, чтобы polling работал
-    threading.Thread(target=run_server, daemon=True).start()  # сервер на порту
+    print("Stopping old webhook...")
+    bot.remove_webhook()
+    
+    print("Waiting 5 seconds for Telegram to release session...")
+    time.sleep(5)  # Ждём, пока Telegram освободит предыдущую сессию
+    
+    print("Starting Flask server in background...")
+    threading.Thread(target=run_server, daemon=True).start()
+    
     print("Bot starting with polling...")
     bot.infinity_polling(timeout=60, long_polling_timeout=60)
-
-
-
-
