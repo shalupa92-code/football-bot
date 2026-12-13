@@ -1,4 +1,5 @@
 import os
+import json
 from flask import Flask, request
 import telebot
 
@@ -30,9 +31,9 @@ def signals(m):
 @app.route("/webhook/<token>", methods=["POST"])
 def webhook(token):
     if token == BOT_TOKEN:
-        bot.process_new_updates(
-            [telebot.types.Update.de_json(request.get_data().decode('utf-8'))]
-        )
+        json_str = json.dumps(request.json)
+        update = telebot.types.Update.de_json(json_str)
+        bot.process_new_updates([update])
         return "ok", 200
     return "forbidden", 403
 
@@ -40,10 +41,9 @@ def webhook(token):
 def index():
     return "Bot is running"
 
-# ВАЖНО: ставим webhook здесь, а не в if __name__ == "__main__"
-# (под gunicorn блок if __name__ не выполняется)
 try:
     bot.remove_webhook()
     bot.set_webhook(url=WEBHOOK_URL)
 except Exception as e:
     print("Webhook setup error:", e)
+
