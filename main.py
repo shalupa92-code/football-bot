@@ -1,14 +1,9 @@
 import os
-import json
-from flask import Flask, request
 import telebot
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-BASE_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://football-bot-1-21oq.onrender.com")
-WEBHOOK_URL = BASE_URL + "/webhook/" + BOT_TOKEN
 
 bot = telebot.TeleBot(BOT_TOKEN)
-app = Flask(__name__)
 
 def get_signals():
     return [
@@ -30,35 +25,15 @@ def signals(m):
         text += f"⚽ {match} - {min_}' - {score}\n📈 {sig} (кэф {coef})\n\n"
     bot.reply_to(m, text)
 
-@app.route("/webhook/<path:token>", methods=["POST"])
-def webhook(token):
-    print(f"Webhook called with token: {token}")
-    print(f"BOT_TOKEN: {BOT_TOKEN}")
-    print(f"Request data: {request.get_data()}")
-    
-    if token == BOT_TOKEN:
-        try:
-            json_str = json.dumps(request.json)
-            print(f"JSON string: {json_str}")
-            update = telebot.types.Update.de_json(json_str)
-            print(f"Update object: {update}")
-            bot.process_new_updates([update])
-            print("Update processed!")
-            return "ok", 200
-        except Exception as e:
-            print(f"Error: {e}")
-            return "error", 500
-    return "forbidden", 403
+@bot.message_handler(func=lambda message: True)
+def echo_all(message):
+    print(f"Message received: {message.text}")
+    bot.reply_to(message, f"Вы написали: {message.text}")
 
-@app.route("/")
-def index():
-    return "Bot is running"
-
-try:
+if __name__ == "__main__":
+    print("Bot starting with polling...")
     bot.remove_webhook()
-    bot.set_webhook(url=WEBHOOK_URL)
-    print(f"Webhook set to: {WEBHOOK_URL}")
-except Exception as e:
-    print(f"Webhook setup error: {e}")
+    bot.infinity_polling(timeout=60, long_polling_timeout=60)
+
 
 
