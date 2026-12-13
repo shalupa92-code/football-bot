@@ -4,7 +4,7 @@ from flask import Flask, request
 import telebot
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-BASE_URL = os.environ["RENDER_EXTERNAL_URL"]
+BASE_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://football-bot-1-21oq.onrender.com")
 WEBHOOK_URL = BASE_URL + "/webhook/" + BOT_TOKEN
 
 bot = telebot.TeleBot(BOT_TOKEN)
@@ -19,22 +19,35 @@ def get_signals():
 
 @bot.message_handler(commands=["start"])
 def start(m):
+    print("START command received!")
     bot.reply_to(m, "⚽ Бот лайв-сигналов запущен")
 
 @bot.message_handler(commands=["signals"])
 def signals(m):
+    print("SIGNALS command received!")
     text = "🔥 Сигналы:\n\n"
     for match, min_, score, sig, coef in get_signals():
         text += f"⚽ {match} - {min_}' - {score}\n📈 {sig} (кэф {coef})\n\n"
     bot.reply_to(m, text)
 
-@app.route("/webhook/<token>", methods=["POST"])
+@app.route("/webhook/<path:token>", methods=["POST"])
 def webhook(token):
+    print(f"Webhook called with token: {token}")
+    print(f"BOT_TOKEN: {BOT_TOKEN}")
+    print(f"Request data: {request.get_data()}")
+    
     if token == BOT_TOKEN:
-        json_str = json.dumps(request.json)
-        update = telebot.types.Update.de_json(json_str)
-        bot.process_new_updates([update])
-        return "ok", 200
+        try:
+            json_str = json.dumps(request.json)
+            print(f"JSON string: {json_str}")
+            update = telebot.types.Update.de_json(json_str)
+            print(f"Update object: {update}")
+            bot.process_new_updates([update])
+            print("Update processed!")
+            return "ok", 200
+        except Exception as e:
+            print(f"Error: {e}")
+            return "error", 500
     return "forbidden", 403
 
 @app.route("/")
@@ -44,6 +57,8 @@ def index():
 try:
     bot.remove_webhook()
     bot.set_webhook(url=WEBHOOK_URL)
+    print(f"Webhook set to: {WEBHOOK_URL}")
 except Exception as e:
-    print("Webhook setup error:", e)
+    print(f"Webhook setup error: {e}")
+
 
