@@ -3,7 +3,7 @@ import logging
 from flask import Flask, request
 import telebot
 
-# --- Настройка логирования ---
+# --- Логирование ---
 logging.basicConfig(level=logging.INFO)
 
 # --- Инициализация ---
@@ -11,7 +11,7 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
-# --- Webhook URL (замени на свой домен Render) ---
+# --- Webhook URL ---
 WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://football-bot-1.onrender.com")
 WEBHOOK_PATH = f"/webhook/{BOT_TOKEN}"
 
@@ -59,17 +59,19 @@ def signals(m):
 def echo_all(message):
     bot.reply_to(message, "Я тебя слышу! Напиши /start или /signals")
 
-# --- Настройка webhook при запуске ---
+# --- ВАЖНО: установка webhook на уровне модуля ---
 def setup_webhook():
-    bot.remove_webhook()
-    webhook_url = WEBHOOK_URL + WEBHOOK_PATH
-    bot.set_webhook(url=webhook_url)
-    logging.info(f"✅ Webhook установлен: {webhook_url}")
+    try:
+        bot.remove_webhook()
+        webhook_url = WEBHOOK_URL + WEBHOOK_PATH
+        bot.set_webhook(url=webhook_url)
+        logging.info(f"✅ Webhook установлен: {webhook_url}")
+    except Exception as e:
+        logging.error(f"❌ Ошибка установки webhook: {e}")
 
-# --- Точка входа ---
+setup_webhook()   # <-- вызов здесь, НЕ внутри if __name__
+
+# --- Точка входа (нужна только для локального запуска) ---
 if __name__ == "__main__":
-    setup_webhook()
-    
-    # Для production используй gunicorn
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
