@@ -1,15 +1,28 @@
 import os
+import threading
+from flask import Flask
 import telebot
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 
 bot = telebot.TeleBot(BOT_TOKEN)
+app = Flask(__name__)
 
+# --- мини-сервер, чтобы Render видел, что сервис "жив" на порту ---
+@app.route("/")
+def index():
+    return "Bot is running ✅"
+
+def run_server():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
+# --- команды бота ---
 def get_signals():
     return [
         ("Арсенал - Челси", 78, "1:1", "ТМ 2.5", "1.85"),
         ("Реал - Барселона", 63, "2:0", "ИТБ1 1.5", "2.10"),
-        ("Бавария - Дортмунд", 85, "1:2", "ТБ 3.5", "1.95")
+        ("Бавария - Дортмунд", 85, "1:2", "ТБ 3.5", "1.95"),
     ]
 
 @bot.message_handler(commands=["start"])
@@ -27,13 +40,15 @@ def signals(m):
 
 @bot.message_handler(func=lambda message: True)
 def echo_all(message):
-    print(f"Message received: {message.text}")
-    bot.reply_to(message, f"Вы написали: {message.text}")
+    bot.reply_to(message, f"Я тебя слышу! Напиши /start или /signals")
 
+# --- запуск ---
 if __name__ == "__main__":
+    bot.remove_webhook()  # убираем webhook, чтобы polling работал
+    threading.Thread(target=run_server, daemon=True).start()  # сервер на порту
     print("Bot starting with polling...")
-    bot.remove_webhook()
     bot.infinity_polling(timeout=60, long_polling_timeout=60)
+
 
 
 
