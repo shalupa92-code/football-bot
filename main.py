@@ -12,7 +12,7 @@ bot = telebot.TeleBot(BOT_TOKEN)
 app = Flask(__name__)
 
 # --- Webhook URL ---
-WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://football-bot-1.onrender.com")
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://football-bot-1-21oq.onrender.com")
 WEBHOOK_PATH = f"/webhook/{BOT_TOKEN}"
 
 # --- Flask маршруты ---
@@ -61,13 +61,16 @@ def echo_all(message):
 
 # --- ВАЖНО: установка webhook на уровне модуля ---
 def setup_webhook():
+    print("🔧 Начинаю установку webhook...")
     try:
         bot.remove_webhook()
         webhook_url = WEBHOOK_URL + WEBHOOK_PATH
+        print(f"📡 URL для webhook: {webhook_url}")
         bot.set_webhook(url=webhook_url)
-        logging.info(f"✅ Webhook установлен: {webhook_url}")
+        print(f"✅ Webhook установлен: {webhook_url}")
     except Exception as e:
-        logging.error(f"❌ Ошибка установки webhook: {e}")
+        print(f"❌ Ошибка установки webhook: {e}")
+
 
 setup_webhook()   # <-- вызов здесь, НЕ внутри if __name__
 
