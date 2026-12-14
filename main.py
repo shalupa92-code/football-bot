@@ -1,80 +1,49 @@
+import asyncio
 import os
-import logging
-from flask import Flask, request
-import telebot
+from aiohttp import web
+from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart, Command
+from aiogram.types import Message
 
-# --- Логирование ---
-logging.basicConfig(level=logging.INFO)
-
-# --- Инициализация ---
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-bot = telebot.TeleBot(BOT_TOKEN)
-app = Flask(__name__)
+PORT = int(os.environ.get("PORT", 8080))
 
-# --- Webhook URL ---
-WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://football-bot-1-21oq.onrender.com")
-WEBHOOK_PATH = f"/webhook/{BOT_TOKEN}"
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
 
-# --- Flask маршруты ---
-@app.route("/")
-def index():
-    return "Bot is running ✅"
+# --- команды бота ---
+@dp.message(CommandStart())
+async def cmd_start(message: Message):
+    await message.answer("Привет! Я снова на связи 🎉")
 
-@app.route("/health")
-def health():
-    return "OK", 200
+@dp.message(Command("help"))
+async def cmd_help(message: Message):
+    await message.answer("Напиши мне любое сообщение — я отвечу.")
 
-@app.route(WEBHOOK_PATH, methods=["POST"])
-def webhook():
-    if request.headers.get("content-type") == "application/json":
-        json_string = request.get_data().decode("utf-8")
-        update = telebot.types.Update.de_json(json_string)
-        bot.process_new_updates([update])
-        return "", 200
-    else:
-        return "Invalid content type", 400
+# заглушка-эхо, чтобы проверить что всё работает
+@dp.message()
+async def echo(message: Message):
+    await message.answer(f"Ты написал: {message.text}")
 
-# --- Команды бота ---
-def get_signals():
-    return [
-        ("Арсенал - Челси", 78, "1:1", "ТМ 2.5", "1.85"),
-        ("Реал - Барселона", 63, "2:0", "ИТБ1 1.5", "2.10"),
-        ("Бавария - Дортмунд", 85, "1:2", "ТБ 3.5", "1.95"),
-    ]
+# --- маленький HTTP-сервер, чтобы Render видел что сервис живой ---
+async def health(request: web.Request) -> web.Response:
+    return web.Response(text="OK")
 
-@bot.message_handler(commands=["start"])
-def start(m):
-    print("START command received!")
-    bot.reply_to(m, "⚽ Бот лайв-сигналов запущен")
+async def start_http():
+    app = web.Application()
+    app.router.add_get("/", health)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, host="0.0.0.0", port=PORT)
+    await site.start()
+    print(f"HTTP сервер на порту {PORT} запущен")
 
-@bot.message_handler(commands=["signals"])
-def signals(m):
-    print("SIGNALS command received!")
-    text = "🔥 Сигналы:\n\n"
-    for match, min_, score, sig, coef in get_signals():
-        text += f"⚽ {match} - {min_}' - {score}\n📈 {sig} (кэф {coef})\n\n"
-    bot.reply_to(m, text)
+async def main():
+    await start_http()
+    print("Запускаю polling...")
+    # важно: удаляем старый webhook, чтобы не было конфликта
+    await bot.delete_webhook(drop_pending_updates=True)
+    await dp.start_polling(bot)
 
-@bot.message_handler(func=lambda message: True)
-def echo_all(message):
-    bot.reply_to(message, "Я тебя слышу! Напиши /start или /signals")
-
-# --- ВАЖНО: установка webhook на уровне модуля ---
-def setup_webhook():
-    print("🔧 Начинаю установку webhook...")
-    try:
-        bot.remove_webhook()
-        webhook_url = WEBHOOK_URL + WEBHOOK_PATH
-        print(f"📡 URL для webhook: {webhook_url}")
-        bot.set_webhook(url=webhook_url)
-        print(f"✅ Webhook установлен: {webhook_url}")
-    except Exception as e:
-        print(f"❌ Ошибка установки webhook: {e}")
-
-
-setup_webhook()   # <-- вызов здесь, НЕ внутри if __name__
-
-# --- Точка входа (нужна только для локального запуска) ---
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    asyncio.run(main())
