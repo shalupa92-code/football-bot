@@ -25,8 +25,6 @@ THRESHOLDS = {
     "corners": 2,
 }
 
-# Лиги для мониторинга (экономит лимит 100 запросов/день).
-# Пустой список [] = проверять ВСЕ лиги (осторожно, быстро сожрёт лимит).
 ALLOWED_LEAGUES = ["Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1"]
 
 
@@ -43,6 +41,7 @@ async def get_live_matches(session):
                     logger.warning("⚠️ КРИТИЧЕСКИ МАЛО ЗАПРОСОВ API! Пауза.")
                     return []
             data = await resp.json()
+            logger.info(f"Ответ API (первые 300 символов): {str(data)[:300]}")
             if resp.status != 200:
                 errs = data.get("errors", {}) if isinstance(data, dict) else {}
                 logger.error(f"Ошибка API {resp.status}: {errs}")
@@ -182,7 +181,7 @@ async def cmd_status(message: Message):
 
 
 async def monitor_loop():
-    logger.info("🚀 МОНИТОРИНГ ЗАПУЩЕН")
+    logger.info("МОНИТОРИНГ ЗАПУЩЕН")
     while True:
         try:
             await check_matches()
@@ -192,7 +191,7 @@ async def monitor_loop():
             logger.error(f"Критическая ошибка в мониторинге: {e}")
         try:
             await asyncio.sleep(900)
-        except asyncio.CanceledError:
+        except asyncio.CancelledError:
             break
 
 
@@ -211,7 +210,7 @@ async def start_http():
 
 
 async def main():
-    print("🚀🚀🚀 БОТ ЗАПУСКАЕТСЯ (новый код) 🚀🚀🚀", flush=True)
+    print("🚀🚀🚀 БОТ ЗАПУСКАЕТСЯ (НОВЫЙ КОД) 🚀🚀🚀", flush=True)
     logger.info("=" * 50)
     logger.info("ЗАПУСК БОТА")
     logger.info(f"API_KEY: {API_KEY[:8]}...{API_KEY[-4:]}")
