@@ -19,85 +19,56 @@ ADMIN_ID         = int(os.getenv("ADMIN_ID", 0))
 
 API_URL = "https://v3.football.api-sports.io"
 
-# Интервал мониторинга (сек). 900 = 15 мин
-CHECK_INTERVAL = 900
-# Минута, с которой ищем сигнал
-MIN_MINUTE = 70
-# Диапазоны суммарной статистики (min, max)
-SOT_RANGE     = (5, 10)   # удары в створ
-CORNERS_RANGE = (5, 10)   # угловые
+CHECK_INTERVAL = 900      # 15 мин
+MIN_MINUTE     = 70       # с какой минуты ищем
+SOT_RANGE      = (5, 10)  # удары в створ суммарно
+CORNERS_RANGE  = (5, 10)  # угловые суммарно
 
-# Rate limit: 10 запросов/минуту => пауза 6.5 сек
-REQUEST_PAUSE = 6.5
-DAILY_LIMIT   = 95        # буфер от 100
-# Максимум запросов статистики за 1 цикл (экономия дневного лимита)
-MAX_STATS_PER_CYCLE = 1
+REQUEST_PAUSE       = 6.5  # 10 req/min => 6 сек, берём с запасом
+DAILY_LIMIT         = 95   # буфер от 100
+MAX_STATS_PER_CYCLE = 1    # максимум 1 запрос статистики за цикл
+SNAPSHOT_TTL_SEC    = 3 * 3600  # чистим память от старых матчей
 
-# Окно работы: 14:00 - 02:00 по времени пользователя (UTC+6)
-# В UTC это: 08:00 - 20:00
+# Окно работы 14:00-02:00 (UTC+6) = 08:00-20:00 UTC
 WORK_HOUR_START_UTC = 8
 WORK_HOUR_END_UTC   = 20
 
-# Фильтр по лигам (ID из API-Football). Все топ-лиги + дивизионы, без Азии.
+# ЛИГИ: без скрытых Unicode-символов!
 ALLOWED_LEAGUES = {
-    # 🏴󠁧󠁢󠁥󠁮󠁧󠁿 Англия
-    39:  "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Премьер-лига",
-    40:  "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Чемпионшип",
-    41:  "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Лига 1",
-    42:  "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Лига 2",
-    # 🇪🇸 Испания
-    140: "🇪🇸 Ла Лига",
-    143: "🇪🇸 Сегунда",
-    # 🇮🇹 Италия
-    135: "🇮🇹 Серия А",
-    136: "🇮🇹 Серия Б",
-    # 🇩🇪 Германия
-    78:  "🇩🇪 Бундеслига",
-    79:  "🇩🇪 2. Бундеслига",
-    # 🇫🇷 Франция
-    61:  "🇫🇷 Лига 1",
-    62:  "🇫🇷 Лига 2",
-    # 🇷🇺 Россия
-    235: "🇷🇺 РПЛ",
-    236: "🇷🇺 ФНЛ",
-    # 🇵🇹 Португалия
-    94:  "🇵🇹 Примейра",
-    95:  "🇵🇹 Лига Португал 2",
-    # 🇳🇱 Нидерланды
-    88:  "🇳🇱 Эредивизи",
-    89:  "🇳🇱 Эрсте Дивизи",
-    # 🇹🇷 Турция
-    203: "🇹🇷 Суперлиг",
-    204: "🇹🇷 1. Лиг",
-    # 🇧🇪 Бельгия
-    144: "🇧🇪 Про-лига",
-    # 🏴󠁧󠁢󠁳󠁣󠁴󠁿 Шотландия
-    179: "🏴󠁧󠁢󠁳󠁣󠁴󠁿 Премьершип",
-    # 🇦🇹 Австрия
-    218: "🇦🇹 Бундеслига",
-    # 🇨🇭 Швейцария
-    207: "🇨🇭 Суперлига",
-    # 🇬🇷 Греция
-    197: "🇬🇷 Суперлига",
-    # 🇩🇰 Дания
-    119: "🇩🇰 Суперлига",
-    # 🇳🇴 Норвегия
-    103: "🇳🇴 Элитсериен",
-    # 🇸🇪 Швеция
-    113: "🇸🇪 Аллсвенскан",
-    # 🇺🇦 Украина
-    333: "🇺🇦 Премьер-лига",
-    # 🇵🇱 Польша
-    106: "🇵🇱 Экстракласса",
-    # 🇨🇿 Чехия
-    345: "🇨🇿 Первая лига",
-    # 🇷🇴 Румыния
-    283: "🇷🇴 Лига 1",
-    # 🇭🇷 Хорватия
-    210: "🇭🇷 1. ХНЛ",
-    # 🇷🇸 Сербия
-    286: "🇷🇸 Суперлига",
-    # 🏆 Еврокубки
+    39:  "🇬🇧 Англия Премьер-лига",
+    40:  "🇬🇧 Англия Чемпионшип",
+    41:  "🇬🇧 Англия Лига 1",
+    42:  "🇬🇧 Англия Лига 2",
+    140: "🇪🇸 Испания Ла Лига",
+    143: "🇪🇸 Испания Сегунда",
+    135: "🇮🇹 Италия Серия А",
+    136: "🇮🇹 Италия Серия Б",
+    78:  "🇩🇪 Германия Бундеслига",
+    79:  "🇩🇪 Германия 2. Бундеслига",
+    61:  "🇫🇷 Франция Лига 1",
+    62:  "🇫🇷 Франция Лига 2",
+    235: "🇷🇺 Россия РПЛ",
+    236: "🇷🇺 Россия ФНЛ",
+    94:  "🇵🇹 Португалия Примейра",
+    95:  "🇵🇹 Португалия Лига 2",
+    88:  "🇳🇱 Нидерланды Эредивизи",
+    89:  "🇳🇱 Нидерланды Эрсте Дивизи",
+    203: "🇹🇷 Турция Суперлиг",
+    204: "🇹🇷 Турция 1. Лиг",
+    144: "🇧🇪 Бельгия Про-лига",
+    179: "🇬🇧 Шотландия Премьершип",
+    218: "🇦🇹 Австрия Бундеслига",
+    207: "🇨🇭 Швейцария Суперлига",
+    197: "🇬🇷 Греция Суперлига",
+    119: "🇩🇰 Дания Суперлига",
+    103: "🇳🇴 Норвегия Элитсериен",
+    113: "🇸🇪 Швеция Аллсвенскан",
+    333: "🇺🇦 Украина Премьер-лига",
+    106: "🇵🇱 Польша Экстракласса",
+    345: "🇨🇿 Чехия Первая лига",
+    283: "🇷🇴 Румыния Лига 1",
+    210: "🇭🇷 Хорватия 1. ХНЛ",
+    286: "🇷🇸 Сербия Суперлига",
     2:   "🏆 Лига Чемпионов",
     3:   "🏆 Лига Европы",
     848: "🏆 Конференция-лига",
@@ -109,23 +80,19 @@ log = logging.getLogger(__name__)
 
 # ============ ХРАНИЛИЩЕ ============
 subscribers   = set()
-last_snapshot = {}          # fixture_id -> {"sot":int,"corners":int,"dangerous":int}
-sent_signals  = {}          # fixture_id -> datetime (чтобы не спамить одним матчем)
+last_snapshot = {}   # fid -> {"sot":..,"corners":..,"dangerous":..,"ts":datetime}
+sent_signals  = {}   # fid -> datetime
+signal_info   = {}   # fid -> данные для кнопки "Матч"
 daily_counter = {"count": 0, "date": None}
 suspended     = {"flag": False, "until": None}
 api_lock      = asyncio.Lock()
 last_req_time = {"t": 0.0}
 
-# ============ ПРОВЕРКА ВРЕМЕНИ РАБОТЫ ============
 def is_work_time():
-    """Проверяет, сейчас ли рабочее время (08:00-20:00 UTC = 14:00-02:00 UTC+6)"""
-    now_utc = datetime.now(timezone.utc)
-    hour = now_utc.hour
-    return WORK_HOUR_START_UTC <= hour < WORK_HOUR_END_UTC
+    return WORK_HOUR_START_UTC <= datetime.now(timezone.utc).hour < WORK_HOUR_END_UTC
 
 # ============ RATE LIMITER ============
 async def api_get(path, params):
-    # защита: если суспенд — не долбим API
     if suspended["flag"]:
         if suspended["until"] and datetime.now(timezone.utc) >= suspended["until"]:
             suspended["flag"] = False
@@ -133,7 +100,6 @@ async def api_get(path, params):
             log.info("Суспенд истёк, пробуем снова")
         else:
             return None
-    # сброс дневного счётчика по UTC
     today = datetime.now(timezone.utc).date()
     if daily_counter["date"] != today:
         daily_counter["date"] = today
@@ -141,7 +107,6 @@ async def api_get(path, params):
     if daily_counter["count"] >= DAILY_LIMIT:
         log.warning("Дневной лимит исчерпан (%s), стоп до 00:00 UTC", daily_counter["count"])
         return None
-    # пауза между запросами
     async with api_lock:
         now = datetime.now().timestamp()
         wait = REQUEST_PAUSE - (now - last_req_time["t"])
@@ -158,7 +123,6 @@ async def api_get(path, params):
         except Exception as e:
             log.error("Ошибка запроса %s: %s", path, e)
             return None
-    # проверка на суспенд / лимит в ответе
     errs = data.get("errors", {})
     if isinstance(errs, dict):
         msg = str(errs.get("access", "")) + str(errs)
@@ -174,7 +138,7 @@ async def api_get(path, params):
             return None
     return data
 
-# ============ ПОЛУЧЕНИЕ LIVE-МАТЧЕЙ ============
+# ============ API-ДАННЫЕ ============
 async def get_live():
     data = await api_get("/fixtures", {"live": "all"})
     if not data or not data.get("response"):
@@ -195,7 +159,6 @@ async def get_stats(fixture_id):
     return out
 
 def parse_totals(stats):
-    # stats: {team_id: {type: value}} -> суммарно по матчу
     sot = corners = dangerous = 0
     for d in stats.values():
         sot       += int(d.get("Shots on Goal") or 0)
@@ -203,19 +166,28 @@ def parse_totals(stats):
         dangerous += int(d.get("Dangerous Attacks") or 0)
     return sot, corners, dangerous
 
+# ============ ОЧИСТКА ПАМЯТИ ============
+def cleanup_memory():
+    now = datetime.now(timezone.utc)
+    for fid in list(sent_signals):
+        if (now - sent_signals[fid]).total_seconds() > SNAPSHOT_TTL_SEC:
+            sent_signals.pop(fid, None)
+            signal_info.pop(fid, None)
+    for fid, snap in list(last_snapshot.items()):
+        if (now - snap["ts"]).total_seconds() > SNAPSHOT_TTL_SEC:
+            last_snapshot.pop(fid, None)
+
 # ============ АНАЛИЗ ЦИКЛА ============
 async def analyze_cycle(bot):
-    # проверка рабочего времени
+    cleanup_memory()
     if not is_work_time():
         log.info("Вне рабочего времени (14:00-02:00 UTC+6), пропускаю цикл")
         return
-    
     log.info("Начинаю проверку матчей...")
     live = await get_live()
     if not live:
         log.info("Live-матчей нет или ошибка API. Жду %s сек.", CHECK_INTERVAL)
         return
-    # ступень 1: бесплатный фильтр по счёту/минуте/лиге
     candidates = []
     for fx in live:
         status = fx.get("status", {})
@@ -236,7 +208,6 @@ async def analyze_cycle(bot):
             continue
         candidates.append(fx)
     log.info("Кандидатов после первичного фильтра: %s", len(candidates))
-    # ограничиваем число запросов статистики (берём самый "старший" по минуте)
     candidates.sort(key=lambda f: f["status"]["elapsed"], reverse=True)
     candidates = candidates[:MAX_STATS_PER_CYCLE]
 
@@ -246,28 +217,28 @@ async def analyze_cycle(bot):
         if not stats:
             continue
         sot, corners, dangerous = parse_totals(stats)
-        # ступень 2: диапазоны
         if not (SOT_RANGE[0] <= sot <= SOT_RANGE[1]):
             continue
         if not (CORNERS_RANGE[0] <= corners <= CORNERS_RANGE[1]):
             continue
-        # активность за последние 10 мин = сравнение с прошлым снапшотом
         prev = last_snapshot.get(fid)
         if prev is None:
-            # первый раз видим матч — запоминаем, сигнал пока не шлём
-            last_snapshot[fid] = {"sot": sot, "corners": corners, "dangerous": dangerous}
+            last_snapshot[fid] = {"sot": sot, "corners": corners,
+                                  "dangerous": dangerous, "ts": datetime.now(timezone.utc)}
             continue
-        d_sot       = sot       - prev["sot"]
-        d_corners   = corners   - prev["corners"]
+        d_sot       = sot - prev["sot"]
+        d_corners   = corners - prev["corners"]
         d_dangerous = dangerous - prev["dangerous"]
-        last_snapshot[fid] = {"sot": sot, "corners": corners, "dangerous": dangerous}
+        last_snapshot[fid] = {"sot": sot, "corners": corners,
+                              "dangerous": dangerous, "ts": datetime.now(timezone.utc)}
         if (d_sot + d_corners + d_dangerous) <= 0:
-            log.info("Матч %s: нет активности за 10 мин", fid)
+            log.info("Матч %s: нет активности за цикл", fid)
             continue
         await send_signal(bot, fx, sot, corners, d_sot, d_corners)
         sent_signals[fid] = datetime.now(timezone.utc)
 
 async def send_signal(bot, fx, sot, corners, d_sot, d_corners):
+    fid = fx["fixture"]["id"]
     league_name = ALLOWED_LEAGUES.get(fx["league"]["id"], fx["league"].get("name", "?"))
     home = fx["teams"]["home"]["name"]
     away = fx["teams"]["away"]["name"]
@@ -276,6 +247,11 @@ async def send_signal(bot, fx, sot, corners, d_sot, d_corners):
     if d_sot > 0: act.append(f"+{d_sot} уд.")
     if d_corners > 0: act.append(f"+{d_corners} угл.")
     act_str = ", ".join(act) if act else "была активность"
+    signal_info[fid] = {
+        "home": home, "away": away, "league": league_name,
+        "elapsed": elapsed, "sot": sot, "corners": corners,
+        "d_sot": d_sot, "d_corners": d_corners,
+    }
     text = (
         f"🔥 <b>СИГНАЛ: Гол назревает</b>\n\n"
         f"⚽ <b>{home} — {away}</b>\n"
@@ -283,13 +259,13 @@ async def send_signal(bot, fx, sot, corners, d_sot, d_corners):
         f"🕐 {elapsed}' | Счёт <b>0:0</b>\n"
         f"🎯 Удары в створ: <b>{sot}</b> (норма {SOT_RANGE[0]}–{SOT_RANGE[1]})\n"
         f"🚩 Угловые: <b>{corners}</b> (норма {CORNERS_RANGE[0]}–{CORNERS_RANGE[1]})\n"
-        f"⚡ Активность за 10 мин: {act_str}\n\n"
+        f"⚡ Активность за цикл: {act_str}\n\n"
         f"💡 Идея: <b>ТБ 0.5 (забьют)</b>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ Взял", callback_data=f"take_{fx['fixture']['id']}"),
-         InlineKeyboardButton(text="❌ Мимо", callback_data=f"miss_{fx['fixture']['id']}")],
-        [InlineKeyboardButton(text="📊 Матч", url="https://www.api-football.com/")],
+        [InlineKeyboardButton(text="✅ Взял", callback_data=f"take_{fid}"),
+         InlineKeyboardButton(text="❌ Мимо", callback_data=f"miss_{fid}")],
+        [InlineKeyboardButton(text="📊 Матч", callback_data=f"view_{fid}")],
     ])
     for cid in list(subscribers):
         try:
@@ -324,12 +300,12 @@ async def stop(m: types.Message):
 @dp.message(Command("status"))
 async def status(m: types.Message):
     nxt = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-    now_utc = datetime.now(timezone.utc)
     work = "✅ В рабочем времени" if is_work_time() else "❌ Вне рабочего времени"
     await m.answer(
         f"📊 Статус:\n"
         f"{work}\n"
         f"Запросов сегодня: {daily_counter['count']}/{DAILY_LIMIT}\n"
+        f"(после рестарта счётчик обнуляется)\n"
         f"Суспенд: {'ДА ⛔' if suspended['flag'] else 'нет ✅'}\n"
         f"Сброс лимита: {nxt.strftime('%H:%M')} UTC\n"
         f"Подписчиков: {len(subscribers)}\n"
@@ -339,13 +315,38 @@ async def status(m: types.Message):
 @dp.callback_query(F.data.startswith(("take_", "miss_")))
 async def fb(c: types.CallbackQuery):
     kind = "✅ Взял" if c.data.startswith("take_") else "❌ Мимо"
-    await c.message.edit_reply_markup(reply_markup=None)
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
     await c.answer(f"Отмечено: {kind}")
     if ADMIN_ID:
         try:
             await c.bot.send_message(ADMIN_ID, f"Фидбек: {kind} — {c.from_user.id}")
         except Exception:
             pass
+
+@dp.callback_query(F.data.startswith("view_"))
+async def view_match(c: types.CallbackQuery):
+    fid = int(c.data.split("_")[1])
+    info = signal_info.get(fid)
+    if not info:
+        await c.answer("Данные матча уже устарели", show_alert=True)
+        return
+    text = (
+        f"📊 <b>{info['home']} — {info['away']}</b>\n"
+        f"🏆 {info['league']}\n"
+        f"🕐 {info['elapsed']}' | счёт был 0:0\n"
+        f"🎯 Удары в створ: {info['sot']}\n"
+        f"🚩 Угловые: {info['corners']}\n"
+        f"⚡ Прирост за цикл: +{info['d_sot']} уд., +{info['d_corners']} угл.\n\n"
+        f"ℹ️ Данные из последнего снапшота бота (без запроса к API)."
+    )
+    try:
+        await c.message.reply(text, parse_mode=ParseMode.HTML)
+    except Exception as e:
+        log.error("view_match: %s", e)
+    await c.answer()
 
 # ============ WEB-СЕРВЕР (для Render / UptimeRobot) ============
 async def health(request):
@@ -365,7 +366,7 @@ async def main():
     await run_web()
     log.info("=" * 40)
     log.info("ADMIN_ID: %s", ADMIN_ID)
-    monitor = asyncio.create_task(monitor_loop(bot))
+    asyncio.create_task(monitor_loop(bot))
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
